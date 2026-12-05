@@ -33,7 +33,8 @@ public class CommonAreaResourceFromEntityAssembler {
                 entity.getStatus() != null ? entity.getStatus().name() : null,
                 entity.getMaxCapacity(),
                 entity.getBookingType() != null ? entity.getBookingType().name() : null,
-                rulesResource
+                rulesResource,
+                entity.getDoorDeviceId()
         );
     }
 }

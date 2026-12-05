@@ -10,7 +10,8 @@ public record ReservationResource(
         Integer timeSlot,
         String status,
         String qrCodeAccess,
-        boolean penaltyApplied
+        boolean penaltyApplied,
+        Long doorReservationId
 ) {
 }
 

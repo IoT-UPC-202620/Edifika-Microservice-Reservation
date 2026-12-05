@@ -4,6 +4,7 @@ import com.edifika.reservation.domain.model.aggregates.Reservation;
 import com.edifika.reservation.domain.model.entities.CommonArea;
 import com.edifika.reservation.domain.model.valueobjects.EBookingType;
 import com.edifika.reservation.domain.model.valueobjects.EReservationStatus;
+import com.edifika.reservation.infrastructure.access.AccessDoorClient;
 import com.edifika.reservation.infrastructure.persistence.jpa.repositories.CommonAreaRepository;
 import com.edifika.reservation.infrastructure.persistence.jpa.repositories.ReservationRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ public class ReservationCommandServiceImpl {
 
     private final ReservationRepository reservationRepository;
     private final CommonAreaRepository commonAreaRepository;
+    private final AccessDoorClient accessDoorClient;
 
     @Transactional
     public Reservation handleCreateReservation(Long residentId, Long commonAreaId, LocalDate reservationDate, Integer timeSlot) {
@@ -48,8 +50,18 @@ public class ReservationCommandServiceImpl {
         }
 
         // Create and save the reservation
-        Reservation reservation = new Reservation(residentId, commonArea, reservationDate, timeSlot);
-        return reservationRepository.save(reservation);
+        Reservation reservation = reservationRepository.save(
+                new Reservation(residentId, commonArea, reservationDate, timeSlot));
+
+        // Si el area tiene puerta IoT (ESP32), se reserva tambien la puerta para esa franja.
+        if (commonArea.getDoorDeviceId() != null) {
+            accessDoorClient.createDoorReservation(commonArea.getDoorDeviceId(), residentId, reservationDate, timeSlot)
+                    .ifPresent(doorReservationId -> {
+                        reservation.linkDoorReservation(doorReservationId);
+                        reservationRepository.save(reservation);
+                    });
+        }
+        return reservation;
     }
 
     @Transactional
@@ -61,6 +73,11 @@ public class ReservationCommandServiceImpl {
         // US20 Correction: Cancel and apply penalty if necessary, passing current time
         reservation.cancel(LocalDateTime.now());
 
-        return reservationRepository.save(reservation);
+        Reservation saved = reservationRepository.save(reservation);
+        // Libera tambien la franja de la puerta IoT, si la reserva la tenia.
+        if (reservation.getDoorReservationId() != null) {
+            accessDoorClient.cancelDoorReservation(reservation.getDoorReservationId());
+        }
+        return saved;
     }
 }

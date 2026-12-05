@@ -47,6 +47,9 @@ public class Reservation extends AuditableAbstractAggregateRoot<Reservation> {
 
     private boolean penaltyApplied;
 
+    /** DoorReservation creada en IoT Access Management para la puerta del area (si tiene). */
+    private Long doorReservationId;
+
     public Reservation(Long residentId, CommonArea commonArea, LocalDate reservationDate, Integer timeSlot) {
         this.residentId = residentId;
         this.commonArea = commonArea;
@@ -55,6 +58,10 @@ public class Reservation extends AuditableAbstractAggregateRoot<Reservation> {
         this.status = EReservationStatus.ACTIVE;
         this.qrCodeAccess = UUID.randomUUID().toString();
         this.penaltyApplied = false;
+    }
+
+    public void linkDoorReservation(Long doorReservationId) {
+        this.doorReservationId = doorReservationId;
     }
 
     public void cancel(LocalDateTime cancellationTime) {

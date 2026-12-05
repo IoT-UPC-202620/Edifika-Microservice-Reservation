@@ -13,7 +13,8 @@ public class ReservationResourceFromEntityAssembler {
                 entity.getTimeSlot(),
                 entity.getStatus().name(),
                 entity.getQrCodeAccess(),
-                entity.isPenaltyApplied()
+                entity.isPenaltyApplied(),
+                entity.getDoorReservationId()
         );
     }
 }

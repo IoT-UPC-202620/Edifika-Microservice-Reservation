@@ -7,6 +7,7 @@ public record CommonAreaResource(
         String status,
         Integer maxCapacity,
         String bookingType,  // <-- Agregado para el Frontend
-        CommonAreaRuleResource rules // <-- Agregado para retornar las reglas anidadas
+        CommonAreaRuleResource rules, // <-- Agregado para retornar las reglas anidadas
+        Long doorDeviceId             // puerta IoT vinculada (null si el area no tiene)
 ) {
 }

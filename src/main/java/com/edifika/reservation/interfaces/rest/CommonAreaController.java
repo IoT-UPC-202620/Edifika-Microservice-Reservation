@@ -5,6 +5,9 @@ import com.edifika.reservation.domain.model.entities.CommonArea;
 import com.edifika.reservation.domain.services.CommonAreaQueryService;
 import com.edifika.reservation.interfaces.rest.resources.CommonAreaResource;
 import com.edifika.reservation.interfaces.rest.resources.CreateCommonAreaResource;
+import com.edifika.reservation.interfaces.rest.resources.LinkDoorResource;
+import com.edifika.reservation.interfaces.rest.resources.UpdateCommonAreaResource;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.edifika.reservation.interfaces.rest.transform.CommonAreaResourceFromEntityAssembler;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +34,24 @@ public class CommonAreaController {
         CommonArea newCommonArea = commonAreaCommandService.handleCreateCommonArea(resource);
         CommonAreaResource commonAreaResource = CommonAreaResourceFromEntityAssembler.toResourceFromEntity(newCommonArea);
         return new ResponseEntity<>(commonAreaResource, HttpStatus.CREATED);
+    }
+
+    /** Edita datos, estado y reglas del area. Solo ADMIN. */
+    @PutMapping("/{commonAreaId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<CommonAreaResource> updateCommonArea(@PathVariable Long commonAreaId,
+                                                               @RequestBody @Validated UpdateCommonAreaResource resource) {
+        CommonArea updated = commonAreaCommandService.handleUpdateCommonArea(commonAreaId, resource);
+        return ResponseEntity.ok(CommonAreaResourceFromEntityAssembler.toResourceFromEntity(updated));
+    }
+
+    /** Vincula (o desvincula) la puerta IoT/ESP32 que controla el area. Solo ADMIN. */
+    @PutMapping("/{commonAreaId}/door")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<CommonAreaResource> linkDoor(@PathVariable Long commonAreaId,
+                                                       @RequestBody LinkDoorResource resource) {
+        CommonArea updated = commonAreaCommandService.handleLinkDoor(commonAreaId, resource.doorDeviceId());
+        return ResponseEntity.ok(CommonAreaResourceFromEntityAssembler.toResourceFromEntity(updated));
     }
 
     @GetMapping

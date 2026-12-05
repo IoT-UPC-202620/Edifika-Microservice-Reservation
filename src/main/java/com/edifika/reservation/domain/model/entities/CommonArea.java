@@ -42,6 +42,12 @@ public class CommonArea extends AuditableModel {
     @OneToOne(mappedBy = "commonArea", cascade = CascadeType.ALL, orphanRemoval = true)
     private CommonAreaRule rule;
 
+    /**
+     * Puerta IoT (IotDevice de tipo DOOR en IoT Access Management) que controla el acceso
+     * a esta area. Si esta definida, cada reserva crea su DoorReservation equivalente.
+     */
+    private Long doorDeviceId;
+
 
     public CommonArea(String name, Integer maxCapacity, EBookingType bookingType, CommonAreaType type) {
         this.name = name;
@@ -53,6 +59,22 @@ public class CommonArea extends AuditableModel {
 
     public void setRule(CommonAreaRule rule) {
         this.rule = rule;
+    }
+
+    public void updateDetails(String name, Integer maxCapacity, EBookingType bookingType,
+                              CommonAreaType type, ECommonAreaStatus status) {
+        this.name = name;
+        this.maxCapacity = maxCapacity;
+        this.bookingType = bookingType;
+        this.type = type;
+        if (status != null) {
+            this.status = status;
+        }
+    }
+
+    /** Vincula (o desvincula con null) la puerta IoT que controla el area. */
+    public void linkDoor(Long doorDeviceId) {
+        this.doorDeviceId = doorDeviceId;
     }
 
     public void putInMaintenance() {
