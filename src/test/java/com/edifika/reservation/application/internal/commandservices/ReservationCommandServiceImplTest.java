@@ -4,6 +4,7 @@ import com.edifika.reservation.domain.model.aggregates.Reservation;
 import com.edifika.reservation.domain.model.entities.CommonArea;
 import com.edifika.reservation.domain.model.valueobjects.EBookingType;
 import com.edifika.reservation.domain.model.valueobjects.EReservationStatus;
+import com.edifika.reservation.infrastructure.access.AccessDoorClient;
 import com.edifika.reservation.infrastructure.persistence.jpa.repositories.CommonAreaRepository;
 import com.edifika.reservation.infrastructure.persistence.jpa.repositories.ReservationRepository;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,9 @@ class ReservationCommandServiceImplTest {
 
     @Mock
     private CommonAreaRepository commonAreaRepository;
+
+    @Mock
+    private AccessDoorClient accessDoorClient;
 
     @InjectMocks
     private ReservationCommandServiceImpl reservationCommandService;
@@ -285,5 +289,75 @@ class ReservationCommandServiceImplTest {
         assertEquals("Reservation not found with id: 99", exception.getMessage());
 
         verify(reservationRepository, never()).save(any(Reservation.class));
+    }
+
+    @Test
+    void handleCreateReservationReservesTheDoorWhenAreaHasIotDoor() {
+        var residentId = 5L;
+        var commonAreaId = 10L;
+        var reservationDate = LocalDate.now().plusDays(1);
+        var timeSlot = 18;
+
+        var commonArea = mock(CommonArea.class);
+        var savedReservation = mock(Reservation.class);
+
+        when(commonAreaRepository.findById(commonAreaId)).thenReturn(Optional.of(commonArea));
+        when(reservationRepository.findByResidentIdAndReservationDateAndStatus(
+                residentId, reservationDate, EReservationStatus.ACTIVE)).thenReturn(List.of());
+        when(commonArea.getBookingType()).thenReturn(EBookingType.EXCLUSIVE);
+        when(reservationRepository.findByCommonAreaIdAndReservationDateAndTimeSlotAndStatus(
+                commonAreaId, reservationDate, timeSlot, EReservationStatus.ACTIVE)).thenReturn(Optional.empty());
+        when(reservationRepository.save(any(Reservation.class))).thenReturn(savedReservation);
+        when(commonArea.getDoorDeviceId()).thenReturn(4L);
+        when(accessDoorClient.createDoorReservation(4L, residentId, reservationDate, timeSlot))
+                .thenReturn(Optional.of(77L));
+
+        var result = reservationCommandService.handleCreateReservation(
+                residentId, commonAreaId, reservationDate, timeSlot);
+
+        assertEquals(savedReservation, result);
+        verify(savedReservation).linkDoorReservation(77L);
+        verify(reservationRepository, times(2)).save(any(Reservation.class));
+    }
+
+    @Test
+    void handleCreateReservationKeepsReservationWhenDoorCannotBeReserved() {
+        var residentId = 5L;
+        var commonAreaId = 10L;
+        var reservationDate = LocalDate.now().plusDays(1);
+        var timeSlot = 18;
+
+        var commonArea = mock(CommonArea.class);
+        var savedReservation = mock(Reservation.class);
+
+        when(commonAreaRepository.findById(commonAreaId)).thenReturn(Optional.of(commonArea));
+        when(reservationRepository.findByResidentIdAndReservationDateAndStatus(
+                residentId, reservationDate, EReservationStatus.ACTIVE)).thenReturn(List.of());
+        when(commonArea.getBookingType()).thenReturn(EBookingType.EXCLUSIVE);
+        when(reservationRepository.findByCommonAreaIdAndReservationDateAndTimeSlotAndStatus(
+                commonAreaId, reservationDate, timeSlot, EReservationStatus.ACTIVE)).thenReturn(Optional.empty());
+        when(reservationRepository.save(any(Reservation.class))).thenReturn(savedReservation);
+        when(commonArea.getDoorDeviceId()).thenReturn(4L);
+        when(accessDoorClient.createDoorReservation(4L, residentId, reservationDate, timeSlot))
+                .thenReturn(Optional.empty());
+
+        var result = reservationCommandService.handleCreateReservation(
+                residentId, commonAreaId, reservationDate, timeSlot);
+
+        assertEquals(savedReservation, result);
+        verify(savedReservation, never()).linkDoorReservation(any());
+        verify(reservationRepository, times(1)).save(any(Reservation.class));
+    }
+
+    @Test
+    void handleCancelReservationReleasesTheDoorReservation() {
+        var reservation = mock(Reservation.class);
+        when(reservationRepository.findById(3L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.save(reservation)).thenReturn(reservation);
+        when(reservation.getDoorReservationId()).thenReturn(77L);
+
+        reservationCommandService.handleCancelReservation(3L);
+
+        verify(accessDoorClient).cancelDoorReservation(77L);
     }
 }
